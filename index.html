@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>研学雨具驿站 | 自助借用</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #F8FAFC;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            padding: 20px 16px 40px;
+            color: #1e293b;
+        }
+        .container { max-width: 500px; margin: 0 auto; }
+        .header { text-align: center; margin-bottom: 24px; }
+        .header h1 { font-size: 28px; font-weight: 700; color: #0F766E; }
+        .header p { font-size: 13px; color: #64748B; margin-top: 6px; }
+        
+        .card {
+            background: white;
+            border-radius: 24px;
+            padding: 24px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            margin-bottom: 20px;
+        }
+        .card-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #0F766E;
+        }
+        .form-group { margin-bottom: 18px; }
+        label { display: block; font-size: 14px; font-weight: 500; color: #475569; margin-bottom: 6px; }
+        .required { color: #DC2626; }
+        input, select {
+            width: 100%;
+            padding: 14px 16px;
+            font-size: 16px;
+            border: 1.5px solid #E2E8F0;
+            border-radius: 14px;
+            outline: none;
+        }
+        input:focus, select:focus { border-color: #0D9488; }
+        .error-text { font-size: 12px; color: #DC2626; margin-top: 4px; }
+        
+        button {
+            width: 100%;
+            padding: 14px;
+            font-size: 16px;
+            font-weight: 600;
+            border: none;
+            border-radius: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-borrow { background: #0D9488; color: white; }
+        .btn-borrow:hover { background: #0F766E; }
+        .btn-return { background: #10B981; color: white; margin-top: 16px; }
+        .btn-return:hover { background: #059669; }
+        button:disabled { opacity: 0.6; cursor: not-allowed; }
+        
+        .toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 500;
+            background: #D1FAE5;
+            color: #065F46;
+            animation: fadeIn 0.2s ease;
+        }
+        .toast.error { background: #FEE2E2; color: #DC2626; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateX(-50%) translateY(-10px); }
+            to { opacity: 1; transform: translateX(-50%) translateY(0); }
+        }
+        .spinner {
+            width: 18px;
+            height: 18px;
+            border: 2px solid white;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .stats {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .stat {
+            flex: 1;
+            background: white;
+            border-radius: 16px;
+            padding: 12px;
+            text-align: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+        .stat .value { font-size: 24px; font-weight: 700; color: #0D9488; }
+        .stat .label { font-size: 11px; color: #64748B; margin-top: 4px; }
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 11px;
+            color: #94A3B8;
+        }
+        a { color: #0D9488; text-decoration: none; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>☂️ 研学雨具驿站</h1>
+        <p>扫码自助借用 · 请按时归还</p>
+    </div>
+
+    <div id="toastContainer"></div>
+
+    <div class="stats" id="stats">
+        <div class="stat"><div class="value" id="availableCount">-</div><div class="label">可用雨具</div></div>
+        <div class="stat"><div class="value" id="borrowedCount">-</div><div class="label">借用中</div></div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">🌂 借用雨具</div>
+        <div class="form-group">
+            <label>姓名 <span class="required">*</span></label>
+            <input type="text" id="borrowName" placeholder="请输入姓名">
+            <div class="error-text" id="borrowNameError"></div>
+        </div>
+        <div class="form-group">
+            <label>手机号 <span class="required">*</span></label>
+            <input type="tel" id="borrowPhone" placeholder="请输入11位手机号" maxlength="11">
+            <div class="error-text" id="borrowPhoneError"></div>
+        </div>
+        <div class="form-group">
+            <label>选择雨具</label>
+            <select id="borrowUmbrella"></select>
+        </div>
+        <button id="borrowBtn" class="btn-borrow">确认借用</button>
+    </div>
+
+    <div class="card">
+        <div class="card-title">🔄 归还雨具</div>
+        <div class="form-group">
+            <label>姓名 <span class="required">*</span></label>
+            <input type="text" id="returnName" placeholder="请输入姓名">
+            <div class="error-text" id="returnNameError"></div>
+        </div>
+        <div class="form-group">
+            <label>手机号 <span class="required">*</span></label>
+            <input type="tel" id="returnPhone" placeholder="请输入11位手机号" maxlength="11">
+            <div class="error-text" id="returnPhoneError"></div>
+        </div>
+        <div class="form-group">
+            <label>选择要归还的雨具</label>
+            <select id="returnUmbrella"></select>
+        </div>
+        <button id="returnBtn" class="btn-return">确认归还</button>
+    </div>
+
+    <div class="footer">
+        超时提醒：借用超过20小时将自动标记<br>
+        <a href="admin.html" target="_blank">管理员看板 →</a>
+    </div>
+</div>
+
+<script>
+    // ============ 腾讯云开发配置 ============
+    const ENV_ID = 'umbrella-d7g7rwf66g9c85471';
+    // =====================================
+
+    const TOTAL_UMBRELLAS = 50;
+    const OVERDUE_MS = 20 * 60 * 60 * 1000;
+    const ALL_UMBRELLA_IDS = Array.from({ length: TOTAL_UMBRELLAS }, (_, i) => `UMB-${String(i + 1).padStart(3, '0')}`);
+    
+    let records = [];
+    let now = Date.now();
+    
+    function formatTime(ts) { if (!ts) return '-'; const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; }
+    function isValidPhone(p) { return /^1\d{10}$/.test(p); }
+    
+    function showToast(msg, isErr = false) {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = isErr ? 'toast error' : 'toast';
+        toast.innerText = msg;
+        container.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+    }
+    
+    const app = tcb.init({ env: ENV_ID });
+    const db = app.database();
+    const _ = db.command;
+    
+    async function fetchRecords() {
+        try {
+            const res = await db.collection('umbrella_records').get();
+            records = res.data.map(r => ({
+                _id: r._id,
+                borrowerName: r.borrowerName,
+                phone: r.phone,
+                umbrellaId: r.umbrellaId,
+                borrowTime: r.borrowTime,
+                returnTime: r.returnTime || null
+            }));
+            return true;
+        } catch(e) {
+            console.error(e);
+            showToast('数据加载失败，请检查网络', true);
+            return false;
+        }
+    }
+    
+    async function getActiveRecords() {
+        await fetchRecords();
+        return records.filter(r => !r.returnTime);
+    }
+    
+    async function getBorrowedIds() {
+        const active = await getActiveRecords();
+        return new Set(active.map(r => r.umbrellaId));
+    }
+    
+    async function getAvailableIds() {
+        const borrowed = await getBorrowedIds();
+        return ALL_UMBRELLA_IDS.filter(id => !borrowed.has(id));
+    }
+    
+    async function refreshUI() {
+        const available = await getAvailableIds();
+        const active = await getActiveRecords();
+        document.getElementById('availableCount').innerText = available.length;
+        document.getElementById('borrowedCount').innerText = active.length;
+        updateBorrowSelect(available);
+    }
+    
+    async function updateBorrowSelect(availableIds) {
+        const available = availableIds || await getAvailableIds();
+        const select = document.getElementById('borrowUmbrella');
+        if (available.length === 0) select.innerHTML = '<option value="">-- 暂无可用雨具 --</option>';
+        else select.innerHTML = '<option value="">-- 请选择可用雨具 --</option>' + available.map(id => `<option value="${id}">${id}</option>`).join('');
+    }
+    
+    async function updateReturnSelect() {
+        const phone = document.getElementById('returnPhone').value.trim();
+        const name = document.getElementById('returnName').value.trim();
+        const select = document.getElementById('returnUmbrella');
+        
+        const active = await getActiveRecords();
+        let options = active;
+        if (phone) options = options.filter(r => r.phone === phone);
+        if (name) options = options.filter(r => r.borrowerName === name);
+        
+        if (options.length === 0) {
+            select.innerHTML = '<option value="">-- 无匹配的未归还记录 --</option>';
+        } else {
+            select.innerHTML = '<option value="">-- 请选择归还雨具 --</option>' + options.map(r => `<option value="${r.umbrellaId}">${r.umbrellaId}（${r.borrowerName}，${formatTime(r.borrowTime)}）</option>`).join('');
+        }
+    }
+    
+    async function handleBorrow() {
+        const name = document.getElementById('borrowName').value.trim();
+        const phone = document.getElementById('borrowPhone').value.trim();
+        const umbrellaId = document.getElementById('borrowUmbrella').value;
+        const btn = document.getElementById('borrowBtn');
+        
+        if (!name) { document.getElementById('borrowNameError').innerText = '请输入姓名'; return; } else { document.getElementById('borrowNameError').innerText = ''; }
+        if (!isValidPhone(phone)) { document.getElementById('borrowPhoneError').innerText = '请输入正确的11位手机号'; return; } else { document.getElementById('borrowPhoneError').innerText = ''; }
+        if (!umbrellaId) { showToast('请选择一把雨具', true); return; }
+        
+        const borrowed = await getBorrowedIds();
+        if (borrowed.has(umbrellaId)) { showToast('该雨具已被借出，请刷新后重试', true); refreshUI(); return; }
+        
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> 提交中...';
+        
+        try {
+            await db.collection('umbrella_records').add({
+                borrowerName: name,
+                phone: phone,
+                umbrellaId: umbrellaId,
+                borrowTime: new Date().toISOString(),
+                returnTime: null
+            });
+            
+            showToast(`借用成功！${umbrellaId} 已借出`);
+            document.getElementById('borrowName').value = '';
+            document.getElementById('borrowPhone').value = '';
+            document.getElementById('borrowUmbrella').value = '';
+            await refreshUI();
+        } catch(e) {
+            showToast('借用失败，请重试', true);
+        }
+        
+        btn.disabled = false;
+        btn.innerHTML = '确认借用';
+    }
+    
+    async function handleReturn() {
+        const name = document.getElementById('returnName').value.trim();
+        const phone = document.getElementById('returnPhone').value.trim();
+        const umbrellaId = document.getElementById('returnUmbrella').value;
+        const btn = document.getElementById('returnBtn');
+        
+        if (!umbrellaId) { showToast('请选择要归还的雨具', true); return; }
+        
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> 提交中...';
+        
+        try {
+            const query = await db.collection('umbrella_records')
+                .where({
+                    umbrellaId: umbrellaId,
+                    returnTime: null
+                })
+                .get();
+            
+            const records = query.data;
+            let found = null;
+            for (let r of records) {
+                if ((!phone || r.phone === phone) && (!name || r.borrowerName === name)) {
+                    found = r;
+                    break;
+                }
+            }
+            
+            if (!found) throw new Error('未找到匹配的借用记录');
+            
+            await db.collection('umbrella_records').doc(found._id).update({
+                returnTime: new Date().toISOString()
+            });
+            
+            showToast(`${umbrellaId} 归还成功！`);
+            document.getElementById('returnName').value = '';
+            document.getElementById('returnPhone').value = '';
+            document.getElementById('returnUmbrella').innerHTML = '<option value="">-- 请选择归还雨具 --</option>';
+            await refreshUI();
+        } catch(e) {
+            showToast('归还失败，请重试', true);
+        }
+        
+        btn.disabled = false;
+        btn.innerHTML = '确认归还';
+    }
+    
+    document.getElementById('borrowBtn').addEventListener('click', handleBorrow);
+    document.getElementById('returnBtn').addEventListener('click', handleReturn);
+    document.getElementById('returnPhone').addEventListener('input', updateReturnSelect);
+    document.getElementById('returnName').addEventListener('input', updateReturnSelect);
+    
+    refreshUI();
+    setInterval(refreshUI, 60000);
+</script>
+<script src="https://imgcache.qq.com/qcloud/tcbjs/2.0.0/tcb.js"></script>
+</body>
+</html>
